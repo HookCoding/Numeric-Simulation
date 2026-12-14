@@ -144,9 +144,9 @@ for n = 1:Nt
 
         error = max(abs(C_new(:) - C_previous(:))) / max(abs(C_new(:)));
         
-        if mod(k,10) == 0
-            fprintf('Iteration %d: Error = %.8e\n',k,error);
-        end
+        %if mod(k,10) == 0
+        %    fprintf('Iteration %d: Error = %.8e\n',k,error);
+        %end
     end    
 
     iteration_count(n) = k;
@@ -165,7 +165,7 @@ fprintf('Maximum Gauss-Seidel iterations: %d\n', max(iteration_count));
 
 figure;
 
-contour(X,Y,C)
+contourf(X,Y,C,500,'LineColor','none');
 
 colorbar;
 
