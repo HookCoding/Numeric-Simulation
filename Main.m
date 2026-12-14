@@ -91,7 +91,7 @@ for n = 1:Nt
 
             for i = 2:Nx
 
-                C_calculated = (C_old(j,i) + (r-a(j))*C_new(j,i+1)+(r+a(j))*C_new(j,i-1)+r*C_new(j+1,i)+r*C_new(j-1,i))/(1+4*r)
+                C_calculated = (C_old(j,i)+(r-a(j))*C_new(j,i+1)+(r+a(j))*C_new(j,i-1)+r*C_new(j+1,i)+r*C_new(j-1,i))/(1+4*r);
                 
                 C_new(j,i) = omega * C_calculated + (1-omega)*C_previous(j,i);
 
@@ -99,6 +99,80 @@ for n = 1:Nt
 
         end
 
+        for i = 2:Nx
+
+            j = 1;
+
+            C_calculated = (C_old(j,i)+(r-a(j))*C_new(j,i+1)+(r+a(j))*C_new(j,i-1)+r*C_new(j+1,i))/(1+3*r);
+
+            C_new(j,i) = omega*C_calculated + (1-omega)*C_previous(j,i);
+        end
+
+        for i = 2:Nx
+
+            j = Ny + 1;
+
+            C_calculated = (C_old(j,i)+(r-a(j))*C_new(j,i+1)+(r+a(j))*C_new(j,i-1)+ r*C_new(j-1,i))/(1+3*r);
+
+            C_new(j,i) = omega*C_calculated+(1-omega)*C_previous(j,i);
+        end
+
+        i = Nx + 1;
+
+        for j = 2:Ny
+
+            C_calculated = (C_old(j,i)+(r+a(j))*C_new(j,i-1)+r*C_new(j+1,i)+r*C_new(j-1,i))/(1+3*r+a(j));
+
+            C_new(j,i) = omega*C_calculated+(1-omega)*C_previous(j,i);
+
+        end
+
+        i = Nx + 1;
+        j = 1;
+
+        C_calculated = (C_old(j,i)+(r+a(j))*C_new(j,i-1)+r*C_new(j+1,i))/(1+2*r+a(j));
+
+        C_new(j,i) = omega*C_calculated+(1-omega)*C_previous(j,i);
+
+        j = Ny + 1;
+
+        C_calculated = (C_old(j,i)+(r+a(j))*C_new(j,i-1)+r*C_new(j-1,i))/(1+2*r+a(j));
+
+        C_new(j,i) = omega*C_calculated+(1-omega)*C_previous(j,i);
+
+        C_new(:,1) = 0;
+
+        error = max(abs(C_new(:) - C_previous(:))) / max(abs(C_new(:)));
+        
+        if mod(k,10) == 0
+            fprintf('Iteration %d: Error = %.8e\n',k,error);
+        end
     end    
 
+    iteration_count(n) = k;
+
+    C = C_new;
+
+    time = time + dt;
+
+    
 end
+
+fprintf('\nSimulation completed.\n');
+fprintf('Final time: %.4f\n',time);
+fprintf('Average Gauss-Seidel iterations: %.2f\n', mean(iteration_count));
+fprintf('Maximum Gauss-Seidel iterations: %d\n', max(iteration_count));
+
+figure;
+
+contour(X,Y,C)
+
+colorbar;
+
+xlabel('Dimensionless x^*');
+ylabel('Dimensionless y^*');
+
+title('Solute Concentration at t^* = 1');
+
+axis equal tight;
+colormap(jet);
