@@ -1,6 +1,3 @@
-clear;
-clc ;
-
 %dimensionless x and y lengths with nodes amount
 xl=5 ;
 yl=1 ;
