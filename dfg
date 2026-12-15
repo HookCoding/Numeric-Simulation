@@ -1,0 +1,643 @@
+clear;
+clc;
+close all;
+% Members: Tabarak Mohammed, Andrea Tamang, Nicholas Reeves
+
+% CHEN40451 group project: Numerical Modelling of Transient Solute Transport in a 2D channel
+% the script solves the dimensionless transport equation with the fully implicit (backward Euler)
+% finite difference method, using Gauss-Seidel at each time step, and then runs tasks 2 to 6 in order
+% each task prints its results in the command window and opens its own figures
+% the settings are at the top, the tasks follow in order, and the functions are at the end of the file
+
+
+% parameters
+
+% channel and time
+Lx    = 5;	% dimensionless length of the channel
+Ly    = 1;	% dimensionless width of the channel
+t_end = 1.0;	% final time
+tol   = 1e-6;	% tolerance of gauss-seidel
+t_out = [0.25 0.5 1.0];	% times at which the concentration is saved
+
+% initial cloud of solute
+xc = 0.9;	% x position of the centre of the cloud
+yc = 0;	% y position of the centre of the cloud
+R0 = 0.2;	% radius of the cloud
+
+% chosen grid and time step
+Nx_sel = 200;	% no. intervals in x direction
+Ny_sel = 40;	% no. intervals in y direction
+dt_sel = 0.00125;	% time step
+
+% Task 2: spatial grid convergence Pe = 1, dt = 0.005
+
+grids_T2 = [50 10; 100 20; 200 40; 400 80];	% the four grids [Nx Ny]
+dt_T2    = 0.005;	% time step
+
+% run the model on each grid
+for g = 1:size(grids_T2,1)
+    T2(g) = solve_transport(grids_T2(g,1),grids_T2(g,2),dt_T2,1,1.0,1, ...
+                            Lx,Ly,t_end,tol,t_out,xc,yc,R0);
+    fprintf('Task 2: %d x %d grid, %d Gauss-Seidel iterations, computational time = %.2f s\n', ...
+            T2(g).Nx,T2(g).Ny,T2(g).iterations,T2(g).time)	%outputs values after each run
+end
+
+% contour plots at t = 0.25
+c_lim = colour_scale(T2,1);	% colour scale from the highest concentration of the four runs
+task_figure('Task 2 - Concentration contours at t* = 0.25',[100 100 900 750])
+for g = 1:length(T2)
+    subplot(length(T2),1,g)	% plots printed on top of each other
+    plot_contour(T2(g),1,c_lim,sprintf('%d \\times %d grid, t^* = 0.25',T2(g).Nx,T2(g).Ny))
+    colorbar
+end
+sgtitle('Task 2: Concentration contours at t^* = 0.25 for the four grids')	% main title of the figure
+
+% centreline profiles at t = 0.25
+names_T2 = cell(1,length(T2));	% names for the legend
+for g = 1:length(T2)	%one name for each grid
+    names_T2{g} = sprintf('%d \\times %d',T2(g).Nx,T2(g).Ny);
+end
+task_figure('Task 2 - Centreline profiles at t* = 0.25')
+plot_centrelines(T2,1,names_T2,'Task 2: Centreline concentration profiles at t^* = 0.25')	%plotting
+
+% relative difference(E) between successive grids
+% both profiles are compared at the centreline nodes of the coarser grid
+E = zeros(1,length(T2)-1);
+h_fine = zeros(1,length(T2)-1);
+for g = 1:length(T2)-1
+    conc_coarse = centreline(T2(g).C{1});	% concentration along the centreline of the coarser grid
+    conc_fine = centreline(T2(g+1).C{1});	% same for the finer grid
+    conc_fine = conc_fine(1:2:end);	% every second node, so both are at the same x positions
+    E(g) = sum(abs(conc_fine - conc_coarse))/sum(abs(conc_fine))*100;	% relative difference E (%)
+    h_fine(g) = Lx/T2(g+1).Nx;	% grid spacing of the finer grid
+    fprintf('E (%d x %d -> %d x %d) = %.3f %%\n',T2(g).Nx,T2(g).Ny,T2(g+1).Nx,T2(g+1).Ny,E(g))
+end
+
+% E and computational time against the grid spacing h
+task_figure('Task 2 - Grid convergence: E and computational time',[100 100 1000 420])
+subplot(1,2,1)
+loglog(h_fine,E,'o-','LineWidth',1.5)
+grid on
+xlabel('h^* of the finer grid')
+ylabel('E (%)')
+title('(a) Relative difference E between successive grids')
+
+subplot(1,2,2)
+loglog(Lx./grids_T2(:,1),[T2.time],'s-','LineWidth',1.5)	% [T2.time] = time of each grid
+grid on
+xlabel('h^*')
+ylabel('computational time (s)')
+title('(b) Computational time to reach t^* = 1')
+sgtitle('Task 2: Grid convergence (E and computational time against h^*)')	% main title of the figure
+
+% Task 3: time step sensitivity (Pe = 1, chosen grid, four time steps)
+
+dt_T3 = [0.005 0.0025 0.00125 0.000625];	% the four time steps (last one = reference)
+
+% run the model with each time step
+for g = 1:length(dt_T3)
+    T3(g) = solve_transport(Nx_sel,Ny_sel,dt_T3(g),1,1.0,1, ...
+                            Lx,Ly,t_end,tol,t_out,xc,yc,R0);
+    fprintf('Task 3: dt = %g, %d Gauss-Seidel iterations, computational time = %.2f s\n', ...
+            T3(g).dt,T3(g).iterations,T3(g).time)
+end
+
+% contour plots at t = 0.25
+c_lim = colour_scale(T3,1);	% colour scale from the highest concentration of the four runs
+task_figure('Task 3 - Concentration contours at t* = 0.25',[100 100 900 750])
+for g = 1:length(T3)
+    subplot(length(T3),1,g)	% plots printed on top of each other
+    plot_contour(T3(g),1,c_lim,sprintf('\\Delta t^* = %g, t^* = 0.25',T3(g).dt))
+    colorbar
+end
+sgtitle('Task 3: Concentration contours at t^* = 0.25 for the four time steps')	% main title of the figure
+
+% centreline profiles at t = 0.25
+names_T3 = cell(1,length(T3));	% names for the legend
+for g = 1:length(T3)
+    names_T3{g} = sprintf('\\Delta t^* = %g',T3(g).dt);
+end
+task_figure('Task 3 - Centreline profiles at t* = 0.25')
+plot_centrelines(T3,1,names_T3,'Task 3: Centreline concentration profiles at t^* = 0.25')
+
+% relative difference E_time against the smallest time step
+C_ref  = centreline(T3(end).C{1});	% reference: the smallest time step
+E_time = zeros(1,length(T3)-1);
+for g = 1:length(T3)-1
+    E_time(g) = sum(abs(centreline(T3(g).C{1}) - C_ref))/sum(abs(C_ref))*100;
+    fprintf('E_time (dt = %g) = %.3f %%\n',T3(g).dt,E_time(g))
+end
+
+% E_time and computational time against the time step
+task_figure('Task 3 - Time step sensitivity: E_time and computational time',[100 100 1000 420])
+subplot(1,2,1)
+loglog(dt_T3(1:end-1),E_time,'o-','LineWidth',1.5)
+grid on
+xlabel('\Delta t^*')
+ylabel('E_{time} (%)')
+title(sprintf('(a) Difference E_{time} from \\Delta t^* = %g',dt_T3(end)))
+
+subplot(1,2,2)
+semilogx(dt_T3,[T3.time],'s-','LineWidth',1.5)	% [T3.time] = time of each time step
+grid on
+xlabel('\Delta t^*')
+ylabel('computational time (s)')
+title('(b) Computational time to reach t^* = 1')
+sgtitle('Task 3: Time step sensitivity (E_{time} and computational time against \Delta t^*)')	% main title of the figure
+
+% Task 4: influence of the Peclet number (chosen grid and time step)
+
+Pe_T4 = [1 5 10];	% the three Pe
+
+% run the model with each Pe
+for g = 1:length(Pe_T4)
+    T4(g) = solve_transport(Nx_sel,Ny_sel,dt_sel,Pe_T4(g),1.0,1, ...
+                            Lx,Ly,t_end,tol,t_out,xc,yc,R0);
+    fprintf('Task 4: Pe = %g, %d Gauss-Seidel iterations, computational time = %.2f s\n', ...
+            T4(g).Pe,T4(g).iterations,T4(g).time)
+end
+
+% contour plots (rows: Pe = 1, 5, 10, columns: t = 0.25, 0.5, 1.0)
+task_figure('Task 4 - Concentration contours for Pe = 1, 5 and 10',[50 50 1400 650])	% large figure so the 9 plots are readable
+tl = tiledlayout(length(T4),length(t_out),'TileSpacing','compact','Padding','compact');
+for g = 1:length(T4)	% rows: the three Pe
+    for j = 1:length(t_out)	% columns: the three times
+        nexttile	% next plot, going along the row
+        plot_contour(T4(g),j,colour_scale(T4,j),sprintf('Pe = %g, t^* = %g',T4(g).Pe,t_out(j)))
+        if g == length(T4)
+            colorbar('southoutside')	% one colour bar under each column
+        end
+    end
+end
+title(tl,'Task 4: Concentration contours for Pe = 1, 5 and 10 at t^* = 0.25, 0.5 and 1.0')	% main title of the figure
+
+% centreline profiles of the three Pe at each time
+names_T4 = cell(1,length(T4));	% names for the legend
+for g = 1:length(T4)
+    names_T4{g} = sprintf('Pe = %g',T4(g).Pe);
+end
+task_figure('Task 4 - Centreline profiles for Pe = 1, 5 and 10',[100 100 900 750])
+for j = 1:length(t_out)	% one plot for each time
+    subplot(length(t_out),1,j)	% plots printed on top of each other
+    plot_centrelines(T4,j,names_T4,sprintf('t^* = %g',t_out(j)))
+end
+sgtitle('Task 4: Centreline concentration profiles for Pe = 1, 5 and 10')	% main title of the figure
+
+% fraction of solute remaining in the channel
+task_figure('Task 4 - Fraction of solute remaining')
+plot_mass(T4,names_T4,'Task 4: Fraction of solute remaining in the channel')
+
+% centroid, spread, peak concentration and mass remaining of the cloud
+fprintf('\nTask 4:  Pe    t    centroid   spread   peak C    M/M0\n')	%headings
+for g = 1:length(T4)	%loops for the three Pe
+    nx = length(T4(g).x);	%no. nodes in x-direction
+    ny = length(T4(g).y);	%no. nodes in y-direction
+    dx = T4(g).x(2) - T4(g).x(1);	%size of interval in x direction
+    dy = T4(g).y(2) - T4(g).y(1);	%size of interval in y direction
+    Wt = trap_weights(nx,ny);	% trapezoidal weight of every node
+    X  = ones(ny,1)*T4(g).x;	% x position of every node
+    for j = 1:length(t_out)
+        Cf     = T4(g).C{j};	% concentration at this time
+        M      = dx*dy*sum(sum(Wt.*Cf));	% mass 
+        x_mean = dx*dy*sum(sum(Wt.*Cf.*X))/M;	% centroid in x
+        sx     = sqrt(dx*dy*sum(sum(Wt.*Cf.*(X - x_mean).^2))/M);	% spread in x
+        if M/T4(g).mass(1) < 0.01
+            fprintf('        %3g  %4.2f   (almost all solute has left the channel)    %6.4f\n',T4(g).Pe,t_out(j),M/T4(g).mass(1))
+        else
+            %print one row of the table
+            fprintf('        %3g  %4.2f   %6.2f   %6.2f   %7.4f   %6.4f\n',T4(g).Pe,t_out(j),x_mean,sx,max(Cf(:)),M/T4(g).mass(1))
+        end
+    end
+end
+
+% Task 5: influence of the relaxation factor Pe = 1, using chosen grid and time step
+
+Ome_T5 = [1.0 0.9 0.8];	% the three relaxation factors
+
+% run the model with each relaxation factor
+for g = 1:length(Ome_T5)
+    T5(g) = solve_transport(Nx_sel,Ny_sel,dt_sel,1,Ome_T5(g),1, ...
+                            Lx,Ly,t_end,tol,t_out,xc,yc,R0);
+    fprintf('Task 5: Ome = %g, %d Gauss-Seidel iterations, computational time = %.2f s\n', ...
+            T5(g).Ome,T5(g).iterations,T5(g).time)
+end
+
+% contour plots at t = 0.25, using the same colour scale for all relaxation factors
+c_lim = colour_scale(T5,1);	% colour scale from the highest concentration of the three runs
+task_figure('Task 5 - Concentration contours at t* = 0.25',[100 100 900 600])
+for g = 1:length(T5)	%loop over the three relaxation factors
+    subplot(length(T5),1,g)	%plots printed on top of each other
+    plot_contour(T5(g),1,c_lim,sprintf('\\omega = %g, t^* = 0.25',T5(g).Ome))
+    colorbar
+end
+sgtitle('Task 5: Concentration contours at t^* = 0.25 for \omega = 1.0, 0.9 and 0.8')	% main title of the figure
+
+% centreline profiles at t = 0.25
+names_T5 = cell(1,length(T5));	% names for the legend
+for g = 1:length(T5)
+    names_T5{g} = sprintf('\\omega = %g',T5(g).Ome);
+end
+task_figure('Task 5 - Centreline profiles at t* = 0.25')
+plot_centrelines(T5,1,names_T5,'Task 5: Centreline concentration profiles at t^* = 0.25')
+
+% gauss-seidel iterations per time step
+task_figure('Task 5 - Gauss-Seidel iterations per time step')
+hold on	%plots all the lines on the same plot
+for g = 1:length(T5)	%one line for each relaxation
+    plot(T5(g).t(2:end),T5(g).iters,'LineWidth',1.5);	% no iterations at t = 0
+end
+hold off
+xlabel('t^*')
+ylabel('Gauss-Seidel iterations per time step')
+grid on
+legend(names_T5)
+title('Task 5: Gauss-Seidel iterations per time step')
+
+% total iterations, computational time and difference from Ome = 1
+C1 = centreline(T5(1).C{1});	% centreline profile of Ome = 1
+fprintf('\nTask 5:  omega   total iterations   comp time (s)   difference from omega = 1.0\n')
+for g = 1:length(T5)	%one row for each relaxation factor
+    C_diff = sum(abs(centreline(T5(g).C{1}) - C1))/sum(abs(C1))*100;	% same formula as E
+    fprintf('         %3.1f   %14d   %13.2f   %10.4f %%\n',T5(g).Ome,T5(g).iterations,T5(g).time,C_diff)
+end
+
+% Task 6: treatment of the wall boundaries (Pe = 1, chosen time step, two grids, three wall rules)
+
+if Nx_sel == 50	% original grid + chosen grid
+    grids_T6 = [50 10; 100 20];	% (100 x 20 if the original grid was chosen)
+else
+    grids_T6 = [50 10; Nx_sel Ny_sel];
+end
+%names of the three wall rules used within the legend
+wall_name = {'Base case: ghost node, 1st order','Case 1: ghost node, 2nd order','Case 2: wall node, 1st order'};
+
+% run the model on each grid with each wall rule (T6(g,b): grid g, wall rule b)
+for g = 1:size(grids_T6,1)
+    for b = 1:3
+        T6(g,b) = solve_transport(grids_T6(g,1),grids_T6(g,2),dt_sel,1,1.0,b, ...
+                                  Lx,Ly,t_end,tol,t_out,xc,yc,R0);
+        fprintf('Task 6: %d x %d grid, wall rule %d, %d Gauss-Seidel iterations, computational time = %.2f s\n', ...
+                T6(g,b).Nx,T6(g,b).Ny,b,T6(g,b).iterations,T6(g,b).time)
+    end
+end
+
+% profiles along the centreline and the lower wall at t = 0.25 and 1.0
+j_plot = [1 3];	% positions of t = 0.25 and t = 1.0 in t_out
+task_figure('Task 6 - Centreline and lower-wall profiles',[50 50 1400 650])
+for g = 1:size(T6,1)	%loop over the two grids
+    for j = 1:length(j_plot)	%loop over the two times
+
+        % centreline
+        subplot(2,4,(g-1)*4 + (j-1)*2 + 1)	%row=grid, column 1 or 3=time
+        plot_centrelines(T6(g,:),j_plot(j),{}, ...
+            sprintf('%d \\times %d, centreline, t^* = %g',T6(g,1).Nx,T6(g,1).Ny,t_out(j_plot(j))))
+
+        % lower wall, first row of nodes
+        subplot(2,4,(g-1)*4 + (j-1)*2 + 2)	%row=grid, column 2 or 4 = time
+        hold on
+        for b = 1:3	%one line for each wall rule
+            plot(T6(g,b).x,T6(g,b).C{j_plot(j)}(1,:),'LineWidth',1.5);
+        end
+        hold off
+        xlabel('x^*')
+        ylabel('C^*(x^*, -0.5)')
+        grid on
+        title(sprintf('%d \\times %d, lower wall, t^* = %g',T6(g,1).Nx,T6(g,1).Ny,t_out(j_plot(j))))
+    end
+end
+legend(wall_name)	%legend on the last plot
+sgtitle('Task 6: Centreline and lower-wall concentration profiles for the three wall treatments')	% main title of the figure
+
+% fraction of solute remaining
+task_figure('Task 6 - Fraction of solute remaining',[100 100 1100 420])
+for g = 1:size(T6,1)	%one plot for each grid
+    subplot(1,2,g)	%two plots printed side by side
+    plot_mass(T6(g,:),wall_name,sprintf('%d \\times %d grid',T6(g,1).Nx,T6(g,1).Ny))
+end
+sgtitle('Task 6: Fraction of solute remaining for the three wall treatments')	% main title of the figure
+
+% computational time and solute remaining at t = 1.0
+fprintf('\nTask 6:  grid      wall rule                          comp time (s)   M(1)/M(0)\n')	%table headings
+for g = 1:size(T6,1)	%loop over the two grids
+    for b = 1:3	%loop over the three wall rules
+        fprintf('        %3d x %2d   %-33s   %10.2f   %8.4f\n',T6(g,b).Nx,T6(g,b).Ny,wall_name{b},T6(g,b).time,T6(g,b).mass(end)/T6(g,b).mass(1))
+    end
+end
+
+
+% Functions
+
+function res = solve_transport(Nx,Ny,dt,Pe,Ome,wall_bc,Lx,Ly,t_end,tol,t_out,xc,yc,R0)
+% runs the task 1 model once (grid, time step, Pe, relaxation factor and wall rule as inputs)
+% and returns the results of that run in res: concentration, mass, iterations and time
+
+    tic	% start the timer
+
+    % Grid
+    nx = Nx + 1;	% no. nodes in x direction
+    ny = Ny + 1;	% number of nodes in y direction
+    dx = Lx/Nx;	% size of the interval in x direction
+    dy = Ly/Ny;	% size of the interval in y direction
+    assert(abs(dx - dy) < 1e-12)	% square cells needed: r = dt/dx^2 is used for both directions
+    x  = linspace(0,Lx,nx);	% position of the nodes in x direction
+    y  = linspace(-Ly/2,Ly/2,ny);	% position of the nodes in y direction
+    N_unknown = nx*ny;	% total number of nodes
+
+    % node number: ic = (iy-1)*nx + ix
+
+    % velocity and coefficients
+    u = 1.5*Pe*(1 - 4*y.^2);	% velocity of each row of nodes
+    r = dt/dx^2;	% diffusion number
+    c = u*dt/dx;	% courant number of each row of nodes
+
+    % construction of matrix [A] (zones 1 to 7, see build_matrix below)
+    [A,B_on] = build_matrix(nx,ny,r,c,wall_bc);
+
+    % initial condition of solute concentration
+    C_initial = zeros(N_unknown,1);
+    for iy = 1:ny
+        for ix = 1:nx
+            ic  = (iy - 1)*nx + ix;
+            rad = sqrt((x(ix) - xc)^2 + (y(iy) - yc)^2);	% distance from the centre of the cloud
+            if rad <= R0
+                C_initial(ic) = 0.5*(1 + cos(pi*rad/R0));	% cosine-shaped cloud 
+            end
+        end
+    end
+
+    % weights of the 2D trapezoidal rule for the mass
+    Wt = trap_weights(nx,ny);	% weight of every node
+
+    % time loop
+    nt        = round(t_end/dt);	% number of time steps
+    k_out     = round(t_out/dt);	% time steps at which the concentration is saved
+    iter_step = zeros(nt,1);	% number of gauss-seidel iterations in each time step
+    mass      = zeros(nt+1,1);	% mass in the channel at every time step
+    C_saved   = cell(1,length(t_out));	% concentration at the saved times
+
+    C_previous = C_initial;	% start from the initial cloud
+    mass(1)    = dx*dy*sum(sum(Wt.*reshape(C_initial,nx,ny)'));	% mass at t = 0
+    timestep   = 0;
+    while timestep < nt
+
+        timestep = timestep + 1;
+
+        % right-hand side vector
+        B = B_on.*C_previous;
+
+        % solve [A][C] = [B] with gauss-seidel (see gauss_seidel below)
+        [C,iter_step(timestep)] = gauss_seidel(A,B,C_previous,nx,ny,Ome,tol);
+
+        % mass in the channel at this time step
+        C_field = reshape(C,nx,ny)';	% turn the vector back into a grid (rows = y, columns = x)
+        mass(timestep+1) = dx*dy*sum(sum(Wt.*C_field));
+
+        % storing the concentration at t = 0.25, 0.5 and 1.0
+        for j = 1:length(t_out)
+            if timestep == k_out(j)
+                C_saved{j} = C_field;
+            end
+        end
+
+        C_previous = C;	% this step becomes the old step for the next one
+    end
+
+    % save the results of this run
+    res.Nx  = Nx;	% settings of this run
+    res.Ny  = Ny;
+    res.dt  = dt;
+    res.Pe  = Pe;
+    res.Ome = Ome;
+    res.wall_bc = wall_bc;
+    res.x     = x;	% position of the nodes
+    res.y     = y;
+    res.C     = C_saved;	% concentration at t = 0.25, 0.5 and 1.0
+    res.mass  = mass;	% mass in the channel at every time step
+    res.t     = (0:nt)'*dt;	% time of every time step
+    res.iters = iter_step;	% gauss-seidel iterations in each time step
+    res.iterations = sum(iter_step);	% total number of gauss-seidel iterations
+    res.time  = toc;	% time taken to reach t_end
+end
+
+function [A,B_on] = build_matrix(nx,ny,r,c,wall_bc)
+% builds matrix [A]: one row for each node, holding the coefficients of its equation
+% each row only has 5 values, so only these are stored:
+% A(ic,1) south, A(ic,2) west, A(ic,3) centre, A(ic,4) east, A(ic,5) north
+% B_on is 0 for the rows whose right-hand side is 0 (the inlet, and the walls in case 2)
+
+    N_unknown = nx*ny;	% total number of nodes
+    A    = zeros(N_unknown,5);
+    B_on = ones(N_unknown,1);	% 1 = right-hand side is the old concentration, 0 = right-hand side is 0
+
+    % 1) inner nodes
+    for iy = 2:ny-1
+        for ix = 2:nx-1
+            ic = (iy - 1)*nx + ix;
+            A(ic,1) = -r;	% coefficient for C(i,j-1)
+            A(ic,2) = -(r + c(iy)/2);	% coefficient for C(i-1,j)
+            A(ic,3) = 1 + 4*r;	% coefficient for C(i,j)
+            A(ic,4) = -(r - c(iy)/2);	% coefficient for C(i+1,j)
+            A(ic,5) = -r;	% coefficient for C(i,j+1)
+        end
+    end
+
+    % 2) nodes on the inlet where C = 0
+    ix = 1;
+    for iy = 1:ny
+        ic = (iy - 1)*nx + ix;
+        A(ic,3)  = 1;	% coefficient for C(i,j)
+        B_on(ic) = 0;
+    end
+
+    % 3) nodes on the outlet where dC/dx = 0, it's a ghost node where C(nx+1,j) = C(nx,j)
+    ix = nx;
+    for iy = 2:ny-1
+        ic = (iy - 1)*nx + ix;
+        A(ic,1) = -r;	% C(i,j-1)
+        A(ic,2) = -(r + c(iy)/2);	% C(i-1,j)
+        A(ic,3) = 1 + 4*r - (r - c(iy)/2);	% C(i,j) + accounts for ghost node
+        A(ic,5) = -r;	% C(i,j+1)
+    end
+
+    % 4) nodes on the lower wall where dC/dy = 0, velocity = 0 at the wall
+    iy = 1;
+    for ix = 2:nx-1
+        ic = (iy - 1)*nx + ix;
+        if wall_bc == 1	% ghost node C(i,0) = C(i,1) (Task 1)
+            A(ic,2) = -r;	% C(i-1,j)
+            A(ic,3) = 1 + 3*r;	% C(i,j) + ghost node
+            A(ic,4) = -r;	% C(i+1,j)
+            A(ic,5) = -r;	% C(i,j+1)
+        elseif wall_bc == 2	% used in task 6 case 1: ghost node C(i,0) = C(i,2) (Task 6)
+            A(ic,2) = -r;	% C(i-1,j)
+            A(ic,3) = 1 + 4*r;	% C(i,j)
+            A(ic,4) = -r;	% C(i+1,j)
+            A(ic,5) = -2*r;	% C(i,j+1) + ghost node
+        elseif wall_bc == 3	% used in task 6 case 2: C(i,1) - C(i,2) = 0
+            A(ic,3)  = 1;	% C(i,j)
+            A(ic,5)  = -1;	% C(i,j+1)
+            B_on(ic) = 0;
+        end
+    end
+
+    % 5) nodes on the upper wall: dC/dy = 0 (u = 0 on the wall)
+    iy = ny;
+    for ix = 2:nx-1
+        ic = (iy - 1)*nx + ix;
+        if wall_bc == 1	% Task 1: ghost node C(i,ny+1) = C(i,ny)  (T1)
+            A(ic,1) = -r;	% C(i,j-1)
+            A(ic,2) = -r;	% C(i-1,j)
+            A(ic,3) = 1 + 3*r;	% C(i,j) + ghost node
+            A(ic,4) = -r;	% C(i+1,j)
+        elseif wall_bc == 2	% used in task 6 case 1: ghost node C(i,ny+1) = C(i,ny-1)
+            A(ic,1) = -2*r;	% C(i,j-1) + ghost node
+            A(ic,2) = -r;	% C(i-1,j)
+            A(ic,3) = 1 + 4*r;	% C(i,j)
+            A(ic,4) = -r;	% C(i+1,j)
+        elseif wall_bc == 3	% used in task 6 case 2: C(i,ny) - C(i,ny-1) = 0
+            A(ic,1)  = -1;	% C(i,j-1)
+            A(ic,3)  = 1;	% C(i,j)
+            B_on(ic) = 0;
+        end
+    end
+
+    % 6) node on the lower outlet corner (outlet ghost node + lower wall)
+    ic = nx;
+    if wall_bc == 1
+        A(ic,2) = -r;	% C(i-1,j)
+        A(ic,3) = 1 + 2*r;	% C(i,j) + two ghost nodes
+        A(ic,5) = -r;	% C(i,j+1)
+    elseif wall_bc == 2	% used in task 6 case 1: ghost node C(i,0) = C(i,2)
+        A(ic,2) = -r;	% C(i-1,j)
+        A(ic,3) = 1 + 3*r;	% C(i,j) + outlet ghost node
+        A(ic,5) = -2*r;	% C(i,j+1) + wall ghost node
+    elseif wall_bc == 3	% used in task 6 case 2: C(i,1) - C(i,2) = 0
+        A(ic,3)  = 1;	% C(i,j)
+        A(ic,5)  = -1;	% C(i,j+1)
+        B_on(ic) = 0;
+    end
+
+    % 7) node on the upper outlet corner (outlet ghost node + upper wall)
+    ic = ny*nx;
+    if wall_bc == 1
+        A(ic,1) = -r;	% C(i,j-1)
+        A(ic,2) = -r;	% C(i-1,j)
+        A(ic,3) = 1 + 2*r;	% C(i,j) + two ghost nodes
+    elseif wall_bc == 2	% used in task 6 case 1: ghost node C(i,ny+1) = C(i,ny-1)
+        A(ic,1) = -2*r;	% C(i,j-1) + wall ghost node
+        A(ic,2) = -r;	% C(i-1,j)
+        A(ic,3) = 1 + 3*r;	% C(i,j) + outlet ghost node
+    elseif wall_bc == 3	% used in task 6 case 2: C(i,ny) - C(i,ny-1) = 0
+        A(ic,1)  = -1;	% C(i,j-1)
+        A(ic,3)  = 1;	% C(i,j)
+        B_on(ic) = 0;
+    end
+end
+
+function [C,iterations] = gauss_seidel(A,B,C,nx,ny,Ome,tol)
+% solves [A][C] = [B] for one time step with gauss-seidel, starting from the guess C
+% it keeps sweeping through all the nodes until the relative change is lower than tol
+
+    N_unknown  = nx*ny;	% total number of nodes
+    err_GS     = 1;	% starts above tol so that the loop runs at least once
+    iterations = 0;
+    % gauss-seidel while loop to ensure convergence
+    while err_GS >= tol
+
+        iterations = iterations + 1;
+        C_old = C;	% concentration before this sweep
+
+        for iy = 1:ny
+            for ix = 1:nx
+                ic = (iy - 1)*nx + ix;
+                % sum of terms based on newly solved values (south and west)
+                sum1 = A(ic,1)*C(max(ic-nx,1)) + A(ic,2)*C(max(ic-1,1));
+                % sum the terms based on previous iteration runs (east and north)
+                sum2 = A(ic,4)*C(min(ic+1,N_unknown)) + A(ic,5)*C(min(ic+nx,N_unknown));
+                % max and min to prevent index going outside the vector
+                C_GS  = (B(ic) - sum1 - sum2)/A(ic,3);	% new value of this node
+                C(ic) = Ome*C_GS + (1 - Ome)*C(ic);	% relaxation (Ome = 1 is plain gauss-seidel)
+            end
+        end
+
+        % relative error calculation
+        err_GS = max(abs(C - C_old))/max(abs(C));
+    end
+end
+
+function Wt = trap_weights(nx,ny)
+% weights for the 2D trapezoidal rule 1 inside, 1/2 on the edges and 1/4 at the corners
+    w_x = ones(1,nx);  w_x([1 nx]) = 0.5;	% 1/2 on the first and last node in x
+    w_y = ones(ny,1);  w_y([1 ny]) = 0.5;	% 1/2 on the first and last node in y
+    Wt  = w_y*w_x;	% weight of every node
+end
+
+function C_line = centreline(C_field)
+% gives the concentration along the centreline (y = 0), which is the middle row of nodes
+    jc     = (size(C_field,1) + 1)/2;	% centreline row
+    C_line = C_field(jc,:);	% the whole centreline row
+end
+
+function c_lim = colour_scale(runs,j)
+% gives the colour scale for a group of contour plots: from 0 to the highest concentration at saved time j
+    c_top = 0;
+    for g = 1:length(runs)
+        c_top = max(c_top,max(runs(g).C{j}(:)));	% highest concentration so far
+    end
+    c_lim = [0 c_top];
+end
+
+function plot_contour(res,j,c_lim,title_text)
+% draws a filled contour plot of the concentration of one run at saved time j
+    contourf(res.x,res.y,res.C{j},linspace(c_lim(1),c_lim(2),22),'LineColor','none');
+    colormap(jet)	% colour scheme (dark blue = low, dark red = high)
+    clim(c_lim)	% colour scale
+    axis equal tight	% same scale in x and y
+    xlabel('x^*')
+    ylabel('y^*')
+    title(title_text)
+end
+
+function plot_centrelines(runs,j,names,title_text)
+% plots the centreline concentration of several runs at saved time j on one graph
+    hold on	% keeps all the lines on the same plot
+    for g = 1:length(runs)	% one line for each run
+        plot(runs(g).x,centreline(runs(g).C{j}),'LineWidth',1.5);
+    end
+    hold off
+    xlabel('x^*')
+    ylabel('C^*(x^*, 0)')
+    grid on
+    if ~isempty(names)
+        legend(names)	% no legend if no names are given
+    end
+    title(title_text)
+end
+
+function plot_mass(runs,names,title_text)
+% plots the fraction of solute left in the channel against time for several runs on one graph
+    hold on	% keeps all the lines on the same plot
+    for g = 1:length(runs)	% one line for each run
+        % mass at each time step divided by the mass at t = 0
+        plot(runs(g).t,runs(g).mass/runs(g).mass(1),'LineWidth',1.5);
+    end
+    hold off
+    xlabel('t^*')
+    ylabel('M^*(t^*)/M^*(0)')
+    grid on
+    legend(names)
+    title(title_text)
+end
+
+function task_figure(name,position)
+% opens a new white figure window, named after the task and what the figure shows
+    if nargin < 2
+        fig = figure('Name',name,'NumberTitle','off','Color','w');	% default size
+    else
+        fig = figure('Name',name,'NumberTitle','off','Color','w','Position',position);	% given size and position
+    end
+    try
+        theme(fig,'light')	% white figure
+    catch
+    end
+end
