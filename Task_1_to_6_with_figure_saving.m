@@ -282,19 +282,31 @@ output_folder = 'Task Figures';
 if ~exist(output_folder,'dir'), mkdir(output_folder); end
 styles = {'-','--','-.',':'};            % so that overlapping lines stay visible
 
-% Task 2: contour plots at t = 0.25
-fig = new_fig(16,13);
-tl = tiledlayout(length(T2_runs),1,'TileSpacing','compact','Padding','compact');
+% colours used for the Task 5 and Task 6 line plots (same colour = same case in every plot)
+% line styles for the centreline plots, where curves overlap: different colour,
+% dashing and width, with the thickest line drawn first so the thinner ones show on top
+ov_col = {[0 0.447 0.741],[0.85 0.325 0.098],[0 0 0],[0.466 0.674 0.188]};
+ov_sty = {'-','--',':','-.'};
+ov_lw  = [4 2.5 1.8 1.2];
+
+% Task 2: contour plots at t = 0.25 (2 x 2 grid, stretched to fit the page)
+fig = new_fig(17,11.5);
+tl = tiledlayout(2,2,'TileSpacing','compact','Padding','compact');
 for g = 1:length(T2_runs)
     k = T2_runs(g);
     nexttile
     contour_panel(x_all{k},y_all{k},C_all{k,1},[0 0.021])
-    axis equal tight
-    title(sprintf('%d \\times %d grid',runs(k,1),runs(k,2)))
+    axis tight
+    xticks(0:1:5); yticks([-0.5 0 0.5])
+    title(sprintf('%d \\times %d Grid',runs(k,1),runs(k,2)))
+    if g <= 2, xticklabels([]); end          % x labels only on the bottom row
+    if mod(g,2) == 0, yticklabels([]); end   % y labels only on the left column
 end
 cb = colorbar; cb.Layout.Tile = 'east'; cb.Label.String = 'C^*';
+cb.Ticks = 0:0.007:0.021;
+title(tl,{'T2: Concentration (C^*) Contour Plots','for Varying Grid Sizes'})
 xlabel(tl,'x^*'); ylabel(tl,'y^*')
-save_fig(fig,output_folder,'Task 2 - Concentration Contours at t 0.25')
+save_fig(fig,output_folder,'Task 2 - Concentration Contours at t 0.25',12)
 
 % Task 2: centreline profiles at t = 0.25
 grid_name = cell(length(T2_runs),1);
@@ -481,46 +493,52 @@ for g = 1:length(T4_runs)
     end
 end
 
-% Task 5: contour plots at t = 0.25
-fig = new_fig(16,10);
+% Task 5: contour plots at t = 0.25 (one shared colour key)
+fig = new_fig(17,14.5);
 tl = tiledlayout(length(T5_runs),1,'TileSpacing','compact','Padding','compact');
 for g = 1:length(T5_runs)
     k = T5_runs(g);
     nexttile
     contour_panel(x_all{k},y_all{k},C_all{k,1},[0 0.021])
-    axis equal tight
-    title(sprintf('\\omega = %.1f',runs(k,5)))
+    axis tight
+    xticks(0:1:5); yticks([-0.5 0 0.5])
+    title(sprintf('Relaxation Factor \\omega = %.1f',runs(k,5)))
+    if g < length(T5_runs), xticklabels([]); end
 end
 cb = colorbar; cb.Layout.Tile = 'east'; cb.Label.String = 'C^*';
+cb.Ticks = 0:0.007:0.021;
+title(tl,{'T5: Concentration (C^*) Contour Plots at t^*=0.25','for Varying Relaxation Factors (\omega)'})
 xlabel(tl,'x^*'); ylabel(tl,'y^*')
-save_fig(fig,output_folder,'Task 5 - Concentration Contours for Different Relaxation Factors')
+save_fig(fig,output_folder,'Task 5 - Concentration Contours for Different Relaxation Factors',12)
 
-% Task 5: centreline profiles at t = 0.25
+% Task 5: centreline profiles at t = 0.25 (overlap line styles)
 Ome_name = cell(length(T5_runs),1);
-fig = new_fig(12,8);
+fig = new_fig(17,11);
 hold on
 for g = 1:length(T5_runs)
     k  = T5_runs(g);
     jc = runs(k,2)/2 + 1;
-    plot(x_all{k},C_all{k,1}(jc,:),styles{g},'LineWidth',1.5);
+    plot(x_all{k},C_all{k,1}(jc,:),'Color',ov_col{g},'LineStyle',ov_sty{g},'LineWidth',ov_lw(g));
     Ome_name{g} = sprintf('\\omega = %.1f',runs(k,5));
 end
 hold off; grid on; box on
 xlabel('x^*'); ylabel('C^*(x^*, 0, 0.25)')
+title({'T5: Centreline Profiles at t^*=0.25','for Varying Relaxation Factor (\omega)'})
 legend(Ome_name,'Location','northeast')
-save_fig(fig,output_folder,'Task 5 - Centreline Concentration Profiles')
+save_fig(fig,output_folder,'Task 5 - Centreline Concentration Profiles',12)
 
-% Task 5: Gauss-Seidel iterations per time step
-fig = new_fig(12,8);
+% Task 5: Gauss-Seidel iterations per time step (normal solid lines, same colours as the centreline plot)
+fig = new_fig(17,11);
 hold on
 for g = 1:length(T5_runs)
     k = T5_runs(g);
-    plot(tvec_all{k}(2:end),iters_all{k},styles{g},'LineWidth',1.5);
+    plot(tvec_all{k}(2:end),iters_all{k},'-','Color',ov_col{g},'LineWidth',1.5);
 end
 hold off; grid on; box on
-xlabel('t^*'); ylabel('Gauss-Seidel iterations per time step')
+xlabel('t^*'); ylabel('Gauss–Seidel Iterations per Time Step')
+title({'T5: Number of Gauss–Seidel Iterations','per Time Step Against t^*'})
 legend(Ome_name,'Location','northeast')
-save_fig(fig,output_folder,'Task 5 - Gauss-Seidel Iterations per Time Step')
+save_fig(fig,output_folder,'Task 5 - Gauss-Seidel Iterations per Time Step',12)
 
 % Task 5: total iterations, computational time and difference from Ome = 1.0
 k1 = T5_runs(1);
@@ -533,17 +551,19 @@ for g = 1:length(T5_runs)
     fprintf('         %3.1f   %14d   %13.2f   %10.4f %%\n',runs(k,5),iter_all(k),time_all(k),diff)
 end
 
-% Task 6: centreline and lower wall profiles
+% Task 6: centreline and lower wall profiles (overlap line styles)
 % rows: (grid, location), columns: t = 0.25 and t = 1.0
+% the x* label is put on the bottom-row graphs so that it sits above the legend
 wall_name = {'Task 1: ghost node, 1st order','Option 1: ghost node, 2nd order','Option 2: wall node, 1st order'};
+wall_leg  = {'Task 1 (ghost, 1st)','Option 1 (ghost, 2nd)','Option 2 (wall, 1st)'};   % short names for legends
 j_plot    = [1 3];
-place     = {'centreline','lower wall'};
-fig = new_fig(16,17);
+place     = {'Centreline','Lower Wall'};
+fig = new_fig(17,20);
 tl = tiledlayout(2*size(T6_runs,1),length(j_plot),'TileSpacing','compact','Padding','compact');
 for g = 1:size(T6_runs,1)
     for p = 1:2
         for j = 1:length(j_plot)
-            nexttile
+            ax = nexttile;
             hold on
             for b = 1:3
                 k = T6_runs(g,b);
@@ -552,34 +572,40 @@ for g = 1:size(T6_runs,1)
                 else
                     row = 1;                    % lower wall
                 end
-                plot(x_all{k},C_all{k,j_plot(j)}(row,:),styles{b},'LineWidth',1.3);
+                plot(x_all{k},C_all{k,j_plot(j)}(row,:),'Color',ov_col{b},'LineStyle',ov_sty{b},'LineWidth',ov_lw(b));
             end
             hold off; grid on; box on
             title(sprintf('%d \\times %d, %s, t^* = %.2f',runs(k,1),runs(k,2),place{p},t_out(j_plot(j))))
+            if g == size(T6_runs,1) && p == 2   % bottom row of graphs
+                xlabel(ax,'x^*')
+            end
         end
     end
 end
-lgd = legend(wall_name,'NumColumns',2); lgd.Layout.Tile = 'north';
-xlabel(tl,'x^*'); ylabel(tl,'C^*')
-save_fig(fig,output_folder,'Task 6 - Centreline and Lower Wall Concentration Profiles')
+lgd = legend(wall_leg,'NumColumns',3); lgd.Layout.Tile = 'south';
+title(tl,{'T6: Centreline and Lower Wall Profiles','for Varying Wall Conditions'})
+ylabel(tl,'C^*')
+save_fig(fig,output_folder,'Task 6 - Centreline and Lower Wall Concentration Profiles',10)
 
-% Task 6: fraction of solute remaining
-fig = new_fig(16,8);
+% Task 6: fraction of solute remaining (solid lines, same colours as the T6 centreline plots)
+fig = new_fig(17,10);
 tl = tiledlayout(1,size(T6_runs,1),'TileSpacing','compact','Padding','compact');
 for g = 1:size(T6_runs,1)
-    nexttile
+    ax = nexttile;
     hold on
     for b = 1:3
         k = T6_runs(g,b);
-        plot(tvec_all{k},mass_all{k}/mass_all{k}(1),styles{b},'LineWidth',1.5);
+        plot(tvec_all{k},mass_all{k}/mass_all{k}(1),'-','Color',ov_col{b},'LineWidth',1.5);
     end
     hold off; grid on; box on
     ylim([0.6 1.1])                             % same scale on both grids
-    title(sprintf('%d \\times %d grid',runs(T6_runs(g,1),1),runs(T6_runs(g,1),2)))
+    title(sprintf('%d \\times %d Grid',runs(T6_runs(g,1),1),runs(T6_runs(g,1),2)))
+    xlabel(ax,'t^*')                            % on each graph so it sits above the legend
 end
-lgd = legend(wall_name,'NumColumns',2); lgd.Layout.Tile = 'north';
-xlabel(tl,'t^*'); ylabel(tl,'M^*(t^*) / M^*(0)')
-save_fig(fig,output_folder,'Task 6 - Fraction of Solute Remaining for Different Wall Conditions')
+lgd = legend(wall_leg,'NumColumns',3); lgd.Layout.Tile = 'south';
+title(tl,{'T6: Fraction of Solute Remaining','for Varying Wall Conditions'})
+ylabel(tl,'M^*(t^*) / M^*(0)')
+save_fig(fig,output_folder,'Task 6 - Fraction of Solute Remaining for Different Wall Conditions',10)
 
 % Task 6: computational time and solute remaining at t = 1.0
 fprintf('\nTask 6:  grid      wall rule                          comp time (s)   M(1)/M(0)\n')
@@ -594,7 +620,8 @@ end
 
 function fig = new_fig(width_cm,height_cm)
     % figure at its final printed size, white even if MATLAB is in dark mode
-    fig = figure('Color','w','Units','centimeters','Position',[1 1 width_cm height_cm]);
+    % 'Visible','off' means the figure is saved without being shown on screen
+    fig = figure('Color','w','Units','centimeters','Position',[1 1 width_cm height_cm],'Visible','off');
     try
         theme(fig,'light')
     catch
@@ -607,17 +634,26 @@ function contour_panel(x,y,C,lims)
     clim(lims)
 end
 
-function save_fig(fig,folder,name)
+function save_fig(fig,folder,name,fs)
     font = 'Times New Roman';
-    fs   = 11;                       % text size, including C*, x* and y*
+    if nargin < 4, fs = 11; end      % tick label text size
+    fs_title = fs + 2;               % main titles are bigger than the tick labels
+    fs_panel = fs*1.1;               % titles of the individual graphs
 
     set(findall(fig,'-property','FontName'),'FontName',font)
     set(findall(fig,'-property','FontSize'),'FontSize',fs)
 
-    % axes: equal label and title sizes, no scientific notation
+    % axes: bigger bold axis labels (x*, y*, ...), bigger titles, no scientific notation
     for ax = findall(fig,'Type','axes')'
-        ax.LabelFontSizeMultiplier = 1;
-        ax.TitleFontSizeMultiplier = 1;
+        ax.LabelFontSizeMultiplier = 1.2;
+        ax.XLabel.FontWeight = 'bold';
+        ax.YLabel.FontWeight = 'bold';
+        ax.TitleFontWeight = 'bold';
+        if isa(ax.Parent,'matlab.graphics.layout.TiledChartLayout')
+            ax.TitleFontSizeMultiplier = fs_panel/fs;        % titles of the tiles
+        else
+            ax.TitleFontSizeMultiplier = fs_title/fs;        % title of a single plot
+        end
         rulers = [ax.XAxis; ax.YAxis];
         scales = {ax.XScale, ax.YScale};
         for a = 1:2
@@ -633,16 +669,18 @@ function save_fig(fig,folder,name)
     for cb = findall(fig,'Type','colorbar')'
         cb.Ruler.Exponent = 0;
         cb.Label.FontName = font;
-        cb.Label.FontSize = fs;
+        cb.Label.FontSize = fs*1.2;
+        cb.Label.FontWeight = 'bold';
     end
 
-    % shared x* and y* labels of the tiled layouts
+    % shared x* and y* labels and title of the tiled layouts (title centred)
     for tl = findall(fig,'Type','tiledlayout')'
-        set([tl.XLabel tl.YLabel],'FontName',font,'FontSize',fs)
-        set(tl.Title,'FontName',font,'FontSize',fs+2,'FontWeight','bold')
+        set([tl.XLabel tl.YLabel],'FontName',font,'FontSize',fs*1.2,'FontWeight','bold')
+        set(tl.Title,'FontName',font,'FontSize',fs_title,'FontWeight','bold','HorizontalAlignment','center')
     end
 
     drawnow
     exportgraphics(fig,fullfile(folder,[name '.png']),'Resolution',600,'BackgroundColor','white')
     fprintf('Saved: %s\n',name)
+    close(fig)
 end
