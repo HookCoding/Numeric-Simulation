@@ -274,112 +274,106 @@ for k = 1:n_run
             k,Nx,Ny,dt,Pe,Ome,wall_bc,iter_all(k),time_all(k))  %outputs values after each run
 end
 
-% Task 2:contour plots at t = 0.25
+% PLOTS AND TABLES
+% After one full run, use "Run Section" here to redraw without re-solving.
 
-figure
+close all;
+output_folder = 'Task Figures';
+if ~exist(output_folder,'dir'), mkdir(output_folder); end
+styles = {'-','--','-.',':'};            % so that overlapping lines stay visible
+
+% Task 2: contour plots at t = 0.25
+fig = new_fig(16,13);
+tl = tiledlayout(length(T2_runs),1,'TileSpacing','compact','Padding','compact');
 for g = 1:length(T2_runs)
     k = T2_runs(g);
-    subplot(length(T2_runs),1,g)
-    contourf(x_all{k},y_all{k},C_all{k,1},linspace(0,0.021,22),'LineColor','none');
-    colormap(jet)
-    clim([0 0.021])
-    colorbar
+    nexttile
+    contour_panel(x_all{k},y_all{k},C_all{k,1},[0 0.021])
     axis equal tight
-    xlabel('x')
-    ylabel('y')
-    title(sprintf('%d x %d grid, t = 0.25',runs(k,1),runs(k,2)))
+    title(sprintf('%d \\times %d grid',runs(k,1),runs(k,2)))
 end
+cb = colorbar; cb.Layout.Tile = 'east'; cb.Label.String = 'C^*';
+xlabel(tl,'x^*'); ylabel(tl,'y^*')
+save_fig(fig,output_folder,'Task 2 - Concentration Contours at t 0.25')
 
 % Task 2: centreline profiles at t = 0.25
-
 grid_name = cell(length(T2_runs),1);
-figure
+grid_leg  = cell(length(T2_runs),1);
+fig = new_fig(12,8);
 hold on
 for g = 1:length(T2_runs)
     k  = T2_runs(g);
     jc = runs(k,2)/2 + 1;                   % centreline row (y = 0)
-    plot(x_all{k},C_all{k,1}(jc,:),'LineWidth',1.5);
+    plot(x_all{k},C_all{k,1}(jc,:),styles{g},'LineWidth',1.5);
     grid_name{g} = sprintf('%d x %d',runs(k,1),runs(k,2));
+    grid_leg{g}  = sprintf('%d \\times %d',runs(k,1),runs(k,2));
 end
-hold off
-xlabel('x')
-ylabel('C(x, 0, 0.25)')
-grid on
-legend(grid_name)
-title('Task 2: centreline profiles at t = 0.25')
+hold off; grid on; box on
+xlabel('x^*'); ylabel('C^*(x^*, 0, 0.25)')
+legend(grid_leg,'Location','northeast')
+save_fig(fig,output_folder,'Task 2 - Centreline Concentration Profiles')
 
 % Task 2: relative difference E between successive grids
 % both profiles are compared at the centreline nodes of the coarser grid
-
 E      = zeros(length(T2_runs)-1,1);
 h_fine = zeros(length(T2_runs)-1,1);
 for g = 1:length(T2_runs)-1
     kc = T2_runs(g);                               % coarser grid
     kf = T2_runs(g+1);                             % finer grid
     C_coarse  = C_all{kc,1}(runs(kc,2)/2 + 1,:);
-    C_fine    = C_all{kf,1}(runs(kf,2)/2 + 1,1:2:end);   % every second node = coarse grid nodes
+    C_fine    = C_all{kf,1}(runs(kf,2)/2 + 1,1:2:end);
     E(g)      = sum(abs(C_fine - C_coarse))/sum(abs(C_fine))*100;
-    h_fine(g) = Lx/runs(kf,1);                     % grid spacing of the finer grid
+    h_fine(g) = Lx/runs(kf,1);
     fprintf('E (%s -> %s) = %.3f %%\n',grid_name{g},grid_name{g+1},E(g))
 end
 
-% Task 2: E and computational time against the grid spacing h
-
-figure
-subplot(1,2,1)
+fig = new_fig(16,7);
+tiledlayout(1,2,'TileSpacing','compact','Padding','compact');
+nexttile
 loglog(h_fine,E,'o-','LineWidth',1.5)
 grid on
-xlabel('h of the finer grid')
-ylabel('E (%)')
-title('Task 2: relative difference between successive grids')
-
-subplot(1,2,2)
+xlabel('h of the finer grid'); ylabel('E (%)')
+title('(a) Difference between successive grids')
+nexttile
 loglog(Lx./runs(T2_runs,1),time_all(T2_runs),'s-','LineWidth',1.5)
 grid on
-xlabel('h')
-ylabel('computational time (s)')
-title('Task 2: time to reach t = 1')
+xlabel('h'); ylabel('Computational time (s)')
+title('(b) Time to reach t^* = 1')
+save_fig(fig,output_folder,'Task 2 - Grid Independence and Computational Time')
 
-% Task 3: contour plots at t = 0.25 (same colour scale for all time steps)
-
-figure
+% Task 3: contour plots at t = 0.25
+fig = new_fig(16,13);
+tl = tiledlayout(length(T3_runs),1,'TileSpacing','compact','Padding','compact');
 for g = 1:length(T3_runs)
     k = T3_runs(g);
-    subplot(length(T3_runs),1,g)
-    contourf(x_all{k},y_all{k},C_all{k,1},linspace(0,0.021,22),'LineColor','none');
-    colormap(jet)
-    caxis([0 0.021])
-    colorbar
+    nexttile
+    contour_panel(x_all{k},y_all{k},C_all{k,1},[0 0.021])
     axis equal tight
-    xlabel('x')
-    ylabel('y')
-    title(sprintf('dt = %g, t = 0.25',runs(k,3)))
+    title(sprintf('\\Delta t^* = %g',runs(k,3)))
 end
+cb = colorbar; cb.Layout.Tile = 'east'; cb.Label.String = 'C^*';
+xlabel(tl,'x^*'); ylabel(tl,'y^*')
+save_fig(fig,output_folder,'Task 3 - Concentration Contours for Different Time Steps')
 
 % Task 3: centreline profiles at t = 0.25
-
 dt_name = cell(length(T3_runs),1);
-figure
+fig = new_fig(12,8);
 hold on
 for g = 1:length(T3_runs)
     k  = T3_runs(g);
-    jc = runs(k,2)/2 + 1;                   % centreline row (y = 0)
-    plot(x_all{k},C_all{k,1}(jc,:),'LineWidth',1.5);
-    dt_name{g} = sprintf('dt = %g',runs(k,3));
+    jc = runs(k,2)/2 + 1;
+    plot(x_all{k},C_all{k,1}(jc,:),styles{g},'LineWidth',1.5);
+    dt_name{g} = sprintf('\\Delta t^* = %g',runs(k,3));
 end
-hold off
-xlabel('x')
-ylabel('C(x, 0, 0.25)')
-grid on
-legend(dt_name)
-title('Task 3: centreline profiles at t = 0.25')
+hold off; grid on; box on
+xlabel('x^*'); ylabel('C^*(x^*, 0, 0.25)')
+legend(dt_name,'Location','northeast')
+save_fig(fig,output_folder,'Task 3 - Centreline Concentration Profiles for Different Time Steps')
 
 % Task 3: relative difference E_time against the smallest time step
-
 k_ref = T3_runs(end);                              % reference: dt = 0.000625
-jc    = runs(k_ref,2)/2 + 1;                       % centreline row (y = 0)
+jc    = runs(k_ref,2)/2 + 1;
 C_ref = C_all{k_ref,1}(jc,:);
-
 E_time = zeros(length(T3_runs)-1,1);
 for g = 1:length(T3_runs)-1
     k = T3_runs(g);
@@ -387,85 +381,80 @@ for g = 1:length(T3_runs)-1
     fprintf('E_time (dt = %g) = %.3f %%\n',runs(k,3),E_time(g))
 end
 
-% Task 3: E_time and computational time against the time step
-
-dt_T3 = runs(T3_runs,3);                           % the four time steps
-
-figure
-subplot(1,2,1)
+dt_T3 = runs(T3_runs,3);
+fig = new_fig(16,7);
+tiledlayout(1,2,'TileSpacing','compact','Padding','compact');
+nexttile
 loglog(dt_T3(1:end-1),E_time,'o-','LineWidth',1.5)
 grid on
-xlabel('dt')
-ylabel('E_{time} (%)')
-title('Task 3: difference from dt = 0.000625')
-
-subplot(1,2,2)
+xlabel('\Delta t^*'); ylabel('E_{time} (%)')
+title('(a) Difference from \Delta t^* = 0.000625')
+nexttile
 semilogx(dt_T3,time_all(T3_runs),'s-','LineWidth',1.5)
 grid on
-xlabel('dt')
-ylabel('computational time (s)')
-title('Task 3: time to reach t = 1')
+xlabel('\Delta t^*'); ylabel('Computational time (s)')
+title('(b) Time to reach t^* = 1')
+save_fig(fig,output_folder,'Task 3 - Time Step Independence and Computational Time')
 
-% Task 4: contour plots (rows: Pe = 1, 5, 10, columns: t = 0.25, 0.5, 1.0)
-
-c_lim = [0 0.021; 0 0.014; 0 0.009];      % colour scale at each time
-figure
+% Task 4: contour plots (rows: Pe, columns: t), one colour scale for all panels
+% y is stretched (no "axis equal") so that the panels are readable
+c_lim = [0 0.021];                        % same colour scale in every panel
+fig = new_fig(17,12);
+tl = tiledlayout(length(T4_runs),length(t_out),'TileSpacing','compact','Padding','compact');
 for g = 1:length(T4_runs)
     k = T4_runs(g);
     for j = 1:length(t_out)
-        subplot(length(T4_runs),length(t_out),(g-1)*length(t_out) + j)
-        contourf(x_all{k},y_all{k},C_all{k,j},linspace(c_lim(j,1),c_lim(j,2),22),'LineColor','none');
-        colormap(jet)
-        caxis(c_lim(j,:))
-        colorbar
-        axis equal tight
-        xlabel('x')
-        ylabel('y')
-        title(sprintf('Pe = %g, t = %g',runs(k,4),t_out(j)))
+        nexttile
+        contour_panel(x_all{k},y_all{k},C_all{k,j},c_lim)
+        axis tight
+        xticks(0:1:5); yticks([-0.5 0 0.5])
+        title(sprintf('Pe = %g, t^* = %.2f',runs(k,4),t_out(j)))
+        if g < length(T4_runs), xticklabels([]); end
+        if j > 1, yticklabels([]); end
     end
 end
+cb = colorbar; cb.Layout.Tile = 'east'; cb.Label.String = 'C^*';
+cb.Ticks = 0:0.007:0.021;
+title(tl,'Simulations for Varying Peclet Numbers')
+xlabel(tl,'x^*'); ylabel(tl,'y^*')
+save_fig(fig,output_folder,'Task 4 - Concentration Contours for Different Peclet Numbers')
 
 % Task 4: centreline profiles of the three Pe at each time
-
 Pe_name = cell(length(T4_runs),1);
 for g = 1:length(T4_runs)
     Pe_name{g} = sprintf('Pe = %g',runs(T4_runs(g),4));
 end
 
-figure
+fig = new_fig(17,7);
+tl = tiledlayout(1,length(t_out),'TileSpacing','compact','Padding','compact');
 for j = 1:length(t_out)
-    subplot(length(t_out),1,j)
+    nexttile
     hold on
     for g = 1:length(T4_runs)
         k  = T4_runs(g);
-        jc = runs(k,2)/2 + 1;               % centreline row (y = 0)
-        plot(x_all{k},C_all{k,j}(jc,:),'LineWidth',1.5);
+        jc = runs(k,2)/2 + 1;
+        plot(x_all{k},C_all{k,j}(jc,:),styles{g},'LineWidth',1.5);
     end
-    hold off
-    xlabel('x')
-    ylabel('C(x, 0)')
-    grid on
-    legend(Pe_name)
-    title(sprintf('Task 4: centreline profiles at t = %g',t_out(j)))
+    hold off; grid on; box on
+    title(sprintf('t^* = %.2f',t_out(j)))
 end
+lgd = legend(Pe_name,'Orientation','horizontal'); lgd.Layout.Tile = 'north';
+xlabel(tl,'x^*'); ylabel(tl,'C^*(x^*, 0)')
+save_fig(fig,output_folder,'Task 4 - Centreline Concentration Profiles')
 
 % Task 4: fraction of solute remaining in the channel
-
-figure
+fig = new_fig(12,8);
 hold on
 for g = 1:length(T4_runs)
     k = T4_runs(g);
-    plot(tvec_all{k},mass_all{k}/mass_all{k}(1),'LineWidth',1.5);
+    plot(tvec_all{k},mass_all{k}/mass_all{k}(1),styles{g},'LineWidth',1.5);
 end
-hold off
-xlabel('t')
-ylabel('M(t)/M(0)')
-grid on
-legend(Pe_name)
-title('Task 4: fraction of solute remaining')
+hold off; grid on; box on
+xlabel('t^*'); ylabel('M^*(t^*) / M^*(0)')
+legend(Pe_name,'Location','southwest')
+save_fig(fig,output_folder,'Task 4 - Fraction of Solute Remaining')
 
 % Task 4: centroid, spread, peak concentration and mass remaining of the cloud
-
 fprintf('\nTask 4:  Pe    t    centroid   spread   peak C    M/M0\n')
 for g = 1:length(T4_runs)
     k  = T4_runs(g);
@@ -475,15 +464,15 @@ for g = 1:length(T4_runs)
     ny = length(y);
     dx = x(2) - x(1);
     dy = y(2) - y(1);
-    w_x = ones(1,nx);  w_x([1 nx]) = 0.5;           % trapezoidal weights in x
-    w_y = ones(ny,1);  w_y([1 ny]) = 0.5;           % trapezoidal weights in y
-    W   = w_y*w_x;                                  % weight of every node
-    X   = ones(ny,1)*x;                             % x position of every node
+    w_x = ones(1,nx);  w_x([1 nx]) = 0.5;
+    w_y = ones(ny,1);  w_y([1 ny]) = 0.5;
+    W   = w_y*w_x;
+    X   = ones(ny,1)*x;
     for j = 1:length(t_out)
         Cf = C_all{k,j};
-        M  = dx*dy*sum(sum(W.*Cf));                         % mass (Eq. 16)
-        xc = dx*dy*sum(sum(W.*Cf.*X))/M;                    % centroid in x
-        sx = sqrt(dx*dy*sum(sum(W.*Cf.*(X - xc).^2))/M);    % spread in x
+        M  = dx*dy*sum(sum(W.*Cf));
+        xc = dx*dy*sum(sum(W.*Cf.*X))/M;
+        sx = sqrt(dx*dy*sum(sum(W.*Cf.*(X - xc).^2))/M);
         if M/mass_all{k}(1) < 0.01
             fprintf('        %3g  %4.2f   (almost all solute has left the channel)    %6.4f\n',runs(k,4),t_out(j),M/mass_all{k}(1))
         else
@@ -492,128 +481,107 @@ for g = 1:length(T4_runs)
     end
 end
 
-% Task 5: contour plots at t = 0.25 (same colour scale for all relaxation factors)
-
-figure
+% Task 5: contour plots at t = 0.25
+fig = new_fig(16,10);
+tl = tiledlayout(length(T5_runs),1,'TileSpacing','compact','Padding','compact');
 for g = 1:length(T5_runs)
     k = T5_runs(g);
-    subplot(length(T5_runs),1,g)
-    contourf(x_all{k},y_all{k},C_all{k,1},linspace(0,0.021,22),'LineColor','none');
-    colormap(jet)
-    caxis([0 0.021])
-    colorbar
+    nexttile
+    contour_panel(x_all{k},y_all{k},C_all{k,1},[0 0.021])
     axis equal tight
-    xlabel('x')
-    ylabel('y')
-    title(sprintf('Ome = %g, t = 0.25',runs(k,5)))
+    title(sprintf('\\omega = %.1f',runs(k,5)))
 end
+cb = colorbar; cb.Layout.Tile = 'east'; cb.Label.String = 'C^*';
+xlabel(tl,'x^*'); ylabel(tl,'y^*')
+save_fig(fig,output_folder,'Task 5 - Concentration Contours for Different Relaxation Factors')
 
 % Task 5: centreline profiles at t = 0.25
-
 Ome_name = cell(length(T5_runs),1);
-figure
+fig = new_fig(12,8);
 hold on
 for g = 1:length(T5_runs)
     k  = T5_runs(g);
-    jc = runs(k,2)/2 + 1;                   % centreline row (y = 0)
-    plot(x_all{k},C_all{k,1}(jc,:),'LineWidth',1.5);
-    Ome_name{g} = sprintf('Ome = %g',runs(k,5));
+    jc = runs(k,2)/2 + 1;
+    plot(x_all{k},C_all{k,1}(jc,:),styles{g},'LineWidth',1.5);
+    Ome_name{g} = sprintf('\\omega = %.1f',runs(k,5));
 end
-hold off
-xlabel('x')
-ylabel('C(x, 0, 0.25)')
-grid on
-legend(Ome_name)
-title('Task 5: centreline profiles at t = 0.25')
+hold off; grid on; box on
+xlabel('x^*'); ylabel('C^*(x^*, 0, 0.25)')
+legend(Ome_name,'Location','northeast')
+save_fig(fig,output_folder,'Task 5 - Centreline Concentration Profiles')
 
 % Task 5: Gauss-Seidel iterations per time step
-
-figure
+fig = new_fig(12,8);
 hold on
 for g = 1:length(T5_runs)
     k = T5_runs(g);
-    plot(tvec_all{k}(2:end),iters_all{k},'LineWidth',1.5);   % no iterations at t = 0
+    plot(tvec_all{k}(2:end),iters_all{k},styles{g},'LineWidth',1.5);
 end
-hold off
-xlabel('t')
-ylabel('Gauss-Seidel iterations per time step')
-grid on
-legend(Ome_name)
-title('Task 5: iterations per time step')
+hold off; grid on; box on
+xlabel('t^*'); ylabel('Gauss-Seidel iterations per time step')
+legend(Ome_name,'Location','northeast')
+save_fig(fig,output_folder,'Task 5 - Gauss-Seidel Iterations per Time Step')
 
 % Task 5: total iterations, computational time and difference from Ome = 1.0
-
-k1 = T5_runs(1);                                   % Ome = 1.0
-jc = runs(k1,2)/2 + 1;                             % centreline row (y = 0)
+k1 = T5_runs(1);
+jc = runs(k1,2)/2 + 1;
 C1 = C_all{k1,1}(jc,:);
-
 fprintf('\nTask 5:  Ome   total iterations   comp time (s)   difference from Ome = 1.0\n')
 for g = 1:length(T5_runs)
     k    = T5_runs(g);
-    diff = sum(abs(C_all{k,1}(jc,:) - C1))/sum(abs(C1))*100;   % same formula as E
+    diff = sum(abs(C_all{k,1}(jc,:) - C1))/sum(abs(C1))*100;
     fprintf('         %3.1f   %14d   %13.2f   %10.4f %%\n',runs(k,5),iter_all(k),time_all(k),diff)
 end
 
-% Task 6: profiles along the centreline and the lower wall at t = 0.25 and 1.0
-
+% Task 6: centreline and lower wall profiles
+% rows: (grid, location), columns: t = 0.25 and t = 1.0
 wall_name = {'Task 1: ghost node, 1st order','Option 1: ghost node, 2nd order','Option 2: wall node, 1st order'};
-j_plot    = [1 3];                         % positions of t = 0.25 and t = 1.0 in t_out
-
-figure
+j_plot    = [1 3];
+place     = {'centreline','lower wall'};
+fig = new_fig(16,17);
+tl = tiledlayout(2*size(T6_runs,1),length(j_plot),'TileSpacing','compact','Padding','compact');
 for g = 1:size(T6_runs,1)
-    k1 = T6_runs(g,1);                     % first run on this grid (for the titles)
-    for j = 1:length(j_plot)
-
-        % centreline
-        subplot(2,4,(g-1)*4 + (j-1)*2 + 1)
-        hold on
-        for b = 1:3
-            k  = T6_runs(g,b);
-            jc = runs(k,2)/2 + 1;           % centreline row (y = 0)
-            plot(x_all{k},C_all{k,j_plot(j)}(jc,:),'LineWidth',1.5);
+    for p = 1:2
+        for j = 1:length(j_plot)
+            nexttile
+            hold on
+            for b = 1:3
+                k = T6_runs(g,b);
+                if p == 1
+                    row = runs(k,2)/2 + 1;      % centreline
+                else
+                    row = 1;                    % lower wall
+                end
+                plot(x_all{k},C_all{k,j_plot(j)}(row,:),styles{b},'LineWidth',1.3);
+            end
+            hold off; grid on; box on
+            title(sprintf('%d \\times %d, %s, t^* = %.2f',runs(k,1),runs(k,2),place{p},t_out(j_plot(j))))
         end
-        hold off
-        xlabel('x')
-        ylabel('C(x, 0)')
-        grid on
-        title(sprintf('%d x %d, centreline, t = %g',runs(k1,1),runs(k1,2),t_out(j_plot(j))))
-
-        % lower wall (first row of nodes)
-        subplot(2,4,(g-1)*4 + (j-1)*2 + 2)
-        hold on
-        for b = 1:3
-            k = T6_runs(g,b);
-            plot(x_all{k},C_all{k,j_plot(j)}(1,:),'LineWidth',1.5);
-        end
-        hold off
-        xlabel('x')
-        ylabel('C(x, -0.5)')
-        grid on
-        title(sprintf('%d x %d, lower wall, t = %g',runs(k1,1),runs(k1,2),t_out(j_plot(j))))
     end
 end
-legend(wall_name)
+lgd = legend(wall_name,'NumColumns',2); lgd.Layout.Tile = 'north';
+xlabel(tl,'x^*'); ylabel(tl,'C^*')
+save_fig(fig,output_folder,'Task 6 - Centreline and Lower Wall Concentration Profiles')
 
 % Task 6: fraction of solute remaining
-
-figure
+fig = new_fig(16,8);
+tl = tiledlayout(1,size(T6_runs,1),'TileSpacing','compact','Padding','compact');
 for g = 1:size(T6_runs,1)
-    subplot(1,2,g)
+    nexttile
     hold on
     for b = 1:3
         k = T6_runs(g,b);
-        plot(tvec_all{k},mass_all{k}/mass_all{k}(1),'LineWidth',1.5);
+        plot(tvec_all{k},mass_all{k}/mass_all{k}(1),styles{b},'LineWidth',1.5);
     end
-    hold off
-    xlabel('t')
-    ylabel('M(t)/M(0)')
-    grid on
-    legend(wall_name)
-    title(sprintf('Task 6: solute remaining, %d x %d grid',runs(T6_runs(g,1),1),runs(T6_runs(g,1),2)))
+    hold off; grid on; box on
+    ylim([0.6 1.1])                             % same scale on both grids
+    title(sprintf('%d \\times %d grid',runs(T6_runs(g,1),1),runs(T6_runs(g,1),2)))
 end
+lgd = legend(wall_name,'NumColumns',2); lgd.Layout.Tile = 'north';
+xlabel(tl,'t^*'); ylabel(tl,'M^*(t^*) / M^*(0)')
+save_fig(fig,output_folder,'Task 6 - Fraction of Solute Remaining for Different Wall Conditions')
 
 % Task 6: computational time and solute remaining at t = 1.0
-
 fprintf('\nTask 6:  grid      wall rule                          comp time (s)   M(1)/M(0)\n')
 for g = 1:size(T6_runs,1)
     for b = 1:3
@@ -622,54 +590,59 @@ for g = 1:size(T6_runs,1)
     end
 end
 
+% Plotting functions (must stay at the end of the file)
 
-% SAVE ALL FIGURES
-
-output_folder = 'Task Figures';
-
-if ~exist(output_folder, 'dir')
-    mkdir(output_folder);
+function fig = new_fig(width_cm,height_cm)
+    % figure at its final printed size, white even if MATLAB is in dark mode
+    fig = figure('Color','w','Units','centimeters','Position',[1 1 width_cm height_cm]);
+    try
+        theme(fig,'light')
+    catch
+    end
 end
 
-% Find all figures and sort them into creation order.
-fig_handles = findall(0, 'Type', 'figure');
+function contour_panel(x,y,C,lims)
+    contourf(x,y,C,linspace(lims(1),lims(2),22),'LineColor','none');
+    colormap(gca,jet)
+    clim(lims)
+end
 
-if isempty(fig_handles)
-    warning('No figures were found to save.');
-else
-    [~, figure_order] = sort([fig_handles.Number]);
-    fig_handles = fig_handles(figure_order);
+function save_fig(fig,folder,name)
+    font = 'Times New Roman';
+    fs   = 11;                       % text size, including C*, x* and y*
 
-    figure_names = {
-        'Task 2 - Concentration Contours at t 0.25'
-        'Task 2 - Centreline Concentration Profiles'
-        'Task 2 - Grid Independence and Computational Time'
-        'Task 3 - Concentration Contours for Different Time Steps'
-        'Task 3 - Centreline Concentration Profiles for Different Time Steps'
-        'Task 3 - Time Step Independence and Computational Time'
-        'Task 4 - Concentration Contours for Different Peclet Numbers'
-        'Task 4 - Centreline Concentration Profiles'
-        'Task 4 - Fraction of Solute Remaining'
-        'Task 5 - Concentration Contours for Different Relaxation Factors'
-        'Task 5 - Centreline Concentration Profiles'
-        'Task 5 - Gauss-Seidel Iterations per Time Step'
-        'Task 6 - Centreline and Lower Wall Concentration Profiles'
-        'Task 6 - Fraction of Solute Remaining for Different Wall Conditions'
-    };
+    set(findall(fig,'-property','FontName'),'FontName',font)
+    set(findall(fig,'-property','FontSize'),'FontSize',fs)
 
-    if numel(fig_handles) ~= numel(figure_names)
-        warning(['Expected %d figures but found %d. Check that no old ' ...
-                 'figures were open before running the script.'], ...
-                 numel(figure_names), numel(fig_handles));
+    % axes: equal label and title sizes, no scientific notation
+    for ax = findall(fig,'Type','axes')'
+        ax.LabelFontSizeMultiplier = 1;
+        ax.TitleFontSizeMultiplier = 1;
+        rulers = [ax.XAxis; ax.YAxis];
+        scales = {ax.XScale, ax.YScale};
+        for a = 1:2
+            if strcmp(scales{a},'linear')
+                rulers(a).Exponent = 0;
+            else
+                rulers(a).TickLabelFormat = '%g';
+            end
+        end
     end
 
-    for f = 1:min(numel(fig_handles), numel(figure_names))
-        fig = fig_handles(f);
-        base_name = figure_names{f};
-
-        exportgraphics(fig, fullfile(output_folder, [base_name '.png']), ...
-                       'Resolution', 600);
-
-        fprintf('Saved: %s\n', base_name);
+    % colour bars
+    for cb = findall(fig,'Type','colorbar')'
+        cb.Ruler.Exponent = 0;
+        cb.Label.FontName = font;
+        cb.Label.FontSize = fs;
     end
+
+    % shared x* and y* labels of the tiled layouts
+    for tl = findall(fig,'Type','tiledlayout')'
+        set([tl.XLabel tl.YLabel],'FontName',font,'FontSize',fs)
+        set(tl.Title,'FontName',font,'FontSize',fs+2,'FontWeight','bold')
+    end
+
+    drawnow
+    exportgraphics(fig,fullfile(folder,[name '.png']),'Resolution',600,'BackgroundColor','white')
+    fprintf('Saved: %s\n',name)
 end
